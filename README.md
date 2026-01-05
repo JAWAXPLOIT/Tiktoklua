@@ -1,0 +1,2 @@
+# Tiktoklua
+Tiktok.lua
