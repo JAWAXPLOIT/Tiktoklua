@@ -1,0 +1,164 @@
+// Dashboard Control JavaScript - Simulasi Real-time
+document.addEventListener('DOMContentLoaded', function() {
+    const terminal = document.getElementById('terminal');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const clearBtn = document.getElementById('clearTerminal');
+    const controlForm = document.getElementById('controlForm');
+    const statusText = document.getElementById('statusText');
+    const threadCount = document.getElementById('threadCount');
+    const viewsSent = document.getElementById('viewsSent');
+    const statSuccess = document.getElementById('statSuccess');
+    const statFailed = document.getElementById('statFailed');
+    const statRemaining = document.getElementById('statRemaining');
+    const statRate = document.getElementById('statRate');
+
+    let isRunning = false;
+    let simulationInterval;
+    let successCount = 0;
+    let failedCount = 0;
+    let targetCount = 1000;
+    let remainingCount = 1000;
+    let viewsPerSecond = 0;
+    let lastUpdate = Date.now();
+
+    // Fungsi menambah log ke terminal
+    function addLog(message, type = 'info') {
+        const now = new Date();
+        const timeString = now.toLocaleTimeString('id-ID', { hour12: false });
+        const logEntry = document.createElement('div');
+        logEntry.className = `log-${type}`;
+        logEntry.innerHTML = `<span class="log-time">[${timeString}]</span> ${message}`;
+        terminal.appendChild(logEntry);
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    // Fungsi update statistik
+    function updateStats() {
+        viewsSent.textContent = successCount + failedCount;
+        threadCount.textContent = isRunning ? document.getElementById('threads').value : '0';
+        statSuccess.textContent = successCount;
+        statFailed.textContent = failedCount;
+        statRemaining.textContent = remainingCount;
+        statRate.textContent = viewsPerSecond.toFixed(1);
+
+        // Update status teks
+        if (isRunning) {
+            statusText.textContent = `RUNNING (${((successCount/targetCount)*100).toFixed(1)}%)`;
+            statusText.style.color = '#10b981';
+        } else {
+            statusText.textContent = 'READY';
+            statusText.style.color = '#3b82f6';
+        }
+    }
+
+    // Fungsi simulasi pengiriman view
+    function simulateViewSending() {
+        if (!isRunning || remainingCount <= 0) {
+            stopSimulation();
+            return;
+        }
+
+        const threads = parseInt(document.getElementById('threads').value);
+        const delayRange = document.getElementById('delay').value.split('-').map(parseFloat);
+        const minDelay = delayRange[0] || 0.5;
+        const maxDelay = delayRange[1] || 2.0;
+
+        // Simulasi request paralel
+        for (let i = 0; i < threads && remainingCount > 0; i++) {
+            setTimeout(() => {
+                if (!isRunning) return;
+
+                const isSuccess = Math.random() > 0.15; // 85% success rate simulasi
+                remainingCount--;
+
+                if (isSuccess) {
+                    successCount++;
+                    addLog(`View #${successCount} sent successfully (Proxy: 192.168.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)})`, 'success');
+                } else {
+                    failedCount++;
+                    addLog(`View request failed - Rate limit detected (Retrying...)`, 'error');
+                }
+
+                // Update rate calculation
+                const now = Date.now();
+                if (now - lastUpdate >= 1000) {
+                    viewsPerSecond = (successCount + failedCount) / ((now - lastUpdate) / 1000);
+                    lastUpdate = now;
+                }
+
+                updateStats();
+
+                // Jika selesai
+                if (remainingCount <= 0) {
+                    stopSimulation();
+                    addLog('[SYSTEM] Simulation completed successfully!', 'success');
+                }
+            }, Math.random() * (maxDelay - minDelay) * 1000 + minDelay * 1000);
+        }
+    }
+
+    // Mulai simulasi
+    function startSimulation() {
+        if (isRunning) return;
+
+        const url = document.getElementById('videoUrl').value;
+        targetCount = parseInt(document.getElementById('viewTarget').value);
+        
+        if (!url || targetCount < 10) {
+            addLog('[ERROR] Invalid parameters. Check URL and target count.', 'error');
+            return;
+        }
+
+        isRunning = true;
+        successCount = 0;
+        failedCount = 0;
+        remainingCount = targetCount;
+        viewsPerSecond = 0;
+        lastUpdate = Date.now();
+
+        addLog(`[SYSTEM] Starting simulation for: ${url}`, 'warning');
+        addLog(`[PARAMS] Target: ${targetCount} views | Threads: ${document.getElementById('threads').value} | Proxy: ${document.getElementById('proxyMode').value}`, 'info');
+
+        // Simulasi interval
+        simulationInterval = setInterval(simulateViewSending, 100);
+
+        updateStats();
+        addLog('[SYSTEM] Simulation engine started...', 'success');
+    }
+
+    // Hentikan simulasi
+    function stopSimulation() {
+        if (!isRunning) return;
+        
+        isRunning = false;
+        clearInterval(simulationInterval);
+        addLog('[SYSTEM] Simulation stopped by operator.', 'warning');
+        updateStats();
+    }
+
+    // Event Listeners
+    controlForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        startSimulation();
+    });
+
+    stopBtn.addEventListener('click', stopSimulation);
+
+    clearBtn.addEventListener('click', function() {
+        terminal.innerHTML = '<div class="log-info">[SYSTEM] Terminal cleared by operator.</div>';
+    });
+
+    // Update remaining count saat target diubah
+    document.getElementById('viewTarget').addEventListener('input', function() {
+        targetCount = parseInt(this.value) || 1000;
+        if (!isRunning) {
+            remainingCount = targetCount;
+            updateStats();
+        }
+    });
+
+    // Inisialisasi
+    updateStats();
+    addLog('[SYSTEM] CyberSpy-AI v4.0 Dashboard loaded.', 'info');
+});
